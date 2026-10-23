@@ -39,6 +39,15 @@ Outside research, I enjoy playing badminton. I have brought my badminton racket 
 ::: {.news-list}
 ::: {.news-item .news-latest}
 ::: {.news-date}
+<span class="news-month">OCT</span><span class="news-year">2026</span>
+:::
+::: {.news-content}
+Our paper *What Makes a Good Unmasking Policy? A Controlled Study of Learned Unmasking in Diffusion Language Models* appeared on [arXiv](https://arxiv.org/abs/2610.31576). [GitHub](https://github.com/jinya1013/ontrack) · [Hugging Face](https://huggingface.co/jinyas/ontrack)
+:::
+:::
+
+::: {.news-item}
+::: {.news-date}
 <span class="news-month">SEP</span><span class="news-year">2026</span>
 :::
 ::: {.news-content}
@@ -160,6 +169,23 @@ Aug. 2021 -- Jul. 2022
 :::
 
 ## Publications {#publications}
+
+::: {.publication-card}
+::: {.publication-meta}
+<span class="publication-type">PREPRINT</span><span>2026</span>
+:::
+
+### What Makes a Good Unmasking Policy? A Controlled Study of Learned Unmasking in Diffusion Language Models
+
+**Jinya Sakurai**, Xun Xu, Jaehong Yoon
+
+::: {.publication-links}
+<a class="publication-link" href="https://arxiv.org/abs/2610.31576"><i class="ai ai-arxiv"></i><span>arXiv</span></a>
+<a class="publication-link" href="https://arxiv.org/pdf/2610.31576"><i class="bi bi-file-earmark-pdf"></i><span>Paper</span></a>
+<a class="publication-link" href="https://github.com/jinya1013/ontrack"><i class="bi bi-github"></i><span>GitHub</span></a>
+<a class="publication-link" href="https://huggingface.co/jinyas/ontrack"><i class="bi bi-box-seam"></i><span>Hugging Face</span></a>
+:::
+:::
 
 ::: {.publication-card}
 ::: {.publication-meta}
