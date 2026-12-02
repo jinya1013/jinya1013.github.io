@@ -39,6 +39,15 @@ Outside research, I enjoy playing badminton. I have brought my badminton racket 
 ::: {.news-list}
 ::: {.news-item .news-latest}
 ::: {.news-date}
+<span class="news-month">DEC</span><span class="news-year">2026</span>
+:::
+::: {.news-content}
+Our paper *Test-Time Scaling for Safe Text-Guided Image Generation via Intermediate Clean Estimates* was accepted to AAAI 2027 (acceptance rate: 13.19%)! [OpenReview](https://openreview.net/forum?id=sLx3ZkH0fh) · [arXiv](https://arxiv.org/abs/2608.03284)
+:::
+:::
+
+::: {.news-item}
+::: {.news-date}
 <span class="news-month">OCT</span><span class="news-year">2026</span>
 :::
 ::: {.news-content}
@@ -138,7 +147,7 @@ Our paper *FairT2I: Mitigating Social Bias in Text-to-Image Generation via Large
 Nov. 2025 -- May 2026
 
 - Developed [Simplax: Simplex Relaxation for Discrete Diffusion](simplax/).
-- Developed [Test-Time Scaling for Safe Text-Guided Image Generation via Intermediate Clean Estimates](https://arxiv.org/abs/2608.03284).
+- Developed [Test-Time Scaling for Safe Text-Guided Image Generation via Intermediate Clean Estimates](https://arxiv.org/abs/2608.03284), accepted to AAAI 2027.
 :::
 
 ::: {.timeline-item}
@@ -222,7 +231,7 @@ Jason Toskov<sup>*</sup>, Oriol Barbany<sup>*</sup>, Rishubh Singh<sup>*</sup>, 
 
 ::: {.publication-card}
 ::: {.publication-meta}
-<span class="publication-type">PREPRINT</span><span>2026</span>
+<span class="publication-type">CONFERENCE</span><span>AAAI 2027</span>
 :::
 
 ### Test-Time Scaling for Safe Text-Guided Image Generation via Intermediate Clean Estimates
@@ -232,6 +241,7 @@ Jason Toskov<sup>*</sup>, Oriol Barbany<sup>*</sup>, Rishubh Singh<sup>*</sup>, 
 ::: {.publication-links}
 <a class="publication-link" href="https://arxiv.org/abs/2608.03284"><i class="ai ai-arxiv"></i><span>arXiv</span></a>
 <a class="publication-link" href="https://arxiv.org/pdf/2608.03284"><i class="bi bi-file-earmark-pdf"></i><span>Paper</span></a>
+<a class="publication-link" href="https://openreview.net/forum?id=sLx3ZkH0fh"><i class="bi bi-building"></i><span>Proceedings</span></a>
 :::
 :::
 
