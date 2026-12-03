@@ -2,6 +2,7 @@ project:
   type: website
   output-dir: docs
   resources:
+    - cv.pdf
     - assets/simplax/**
     - simplax/index.html
     - simplax/static/**
