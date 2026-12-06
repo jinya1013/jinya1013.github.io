@@ -226,6 +226,7 @@ Jason Toskov<sup>*</sup>, Oriol Barbany<sup>*</sup>, Rishubh Singh<sup>*</sup>, 
 ::: {.publication-links}
 <a class="publication-link" href="https://omnidimm.epfl.ch/"><i class="bi bi-globe2"></i><span>Project</span></a>
 <a class="publication-link" href="https://omnidimm.epfl.ch/assets/OmniDiMM_ArXiv_Release.pdf"><i class="bi bi-file-earmark-pdf"></i><span>Paper</span></a>
+<a class="publication-link" href="https://github.com/EPFL-VILAB/omnidimm"><i class="bi bi-github"></i><span>GitHub</span></a>
 :::
 :::
 
