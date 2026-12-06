@@ -6,6 +6,9 @@ project:
     - assets/simplax/**
     - simplax/index.html
     - simplax/static/**
+    - assets/t2s2/**
+    - t2s2/index.html
+    - t2s2/static/**
 
 website:
   title: "Jinya Sakurai"

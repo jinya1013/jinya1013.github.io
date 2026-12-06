@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="description" content="T2S2 is a weight-preserving safety defense for text-to-image diffusion that monitors intermediate clean-image estimates and spends test-time compute only when unsafe content emerges.">
+  <meta name="keywords" content="T2S2, test-time scaling, safe image generation, concept erasure, diffusion models, AAAI 2027">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Test-Time Scaling for Safe Text-Guided Image Generation via Intermediate Clean Estimates</title>
+  <link rel="icon" type="image/png" href="../favicon.png">
+
+  <script>
+    (function () {
+      var savedTheme = window.localStorage.getItem('quarto-color-scheme');
+      document.documentElement.dataset.theme = savedTheme === 'light' ? 'light' : 'dark';
+    })();
+  </script>
+
+  <link href="https://fonts.googleapis.com/css?family=Google+Sans|Noto+Sans|Castoro" rel="stylesheet">
+  <link rel="stylesheet" href="./static/css/bulma.min.css">
+  <link rel="stylesheet" href="./static/css/nerfies.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/jpswalsh/academicons@1/css/academicons.min.css">
+  <link rel="stylesheet" href="./static/css/project.css">
+  <link rel="stylesheet" href="./static/css/t2s2.css">
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+</head>
+<body>
+
+<button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch color theme">
+  <span class="theme-toggle-icon" aria-hidden="true"></span>
+  <span class="theme-toggle-label"></span>
+</button>
+
+<section class="hero publication-header">
+  <div class="hero-body">
+    <div class="container is-max-desktop">
+      <div class="columns is-centered">
+        <div class="column has-text-centered">
+          <span class="venue-badge">AAAI 2027</span>
+          <h1 class="title is-1 publication-title">Test-Time Scaling for Safe Text-Guided Image Generation via Intermediate Clean Estimates</h1>
+
+          <div class="is-size-5 publication-authors">
+            <span class="author-block"><a href="../">Jinya Sakurai</a><sup>1</sup>,</span>
+            <span class="author-block"><a href="https://yanshuicheng.info/">Shuicheng Yan</a><sup>2</sup>,</span>
+            <span class="author-block"><a href="https://alex-xun-xu.github.io/">Xun Xu</a><sup>3,4</sup></span>
+          </div>
+
+          <div class="is-size-6 publication-authors affiliations">
+            <span class="author-block"><sup>1</sup>NTU Singapore,</span>
+            <span class="author-block"><sup>2</sup>National University of Singapore,</span>
+            <span class="author-block"><sup>3</sup>IAIC, A*STAR,</span>
+            <span class="author-block"><sup>4</sup>CFAR, A*STAR</span>
+          </div>
+
+          <div class="publication-links">
+            <span class="link-block">
+              <a href="https://arxiv.org/pdf/2608.03284" class="external-link button is-normal is-rounded is-dark">
+                <span class="icon"><i class="fas fa-file-pdf" aria-hidden="true"></i></span><span>Paper</span>
+              </a>
+            </span>
+            <span class="link-block">
+              <a href="https://arxiv.org/abs/2608.03284" class="external-link button is-normal is-rounded is-dark">
+                <span class="icon"><i class="ai ai-arxiv" aria-hidden="true"></i></span><span>arXiv</span>
+              </a>
+            </span>
+            <span class="link-block">
+              <a href="https://openreview.net/forum?id=sLx3ZkH0fh" class="external-link button is-normal is-rounded is-dark">
+                <span class="icon"><i class="fas fa-book-open" aria-hidden="true"></i></span><span>OpenReview</span>
+              </a>
+            </span>
+            <span class="link-block">
+              <a href="https://github.com/jinya1013/t2s2" class="external-link button is-normal is-rounded is-dark">
+                <span class="icon"><i class="fab fa-github" aria-hidden="true"></i></span><span>GitHub</span>
+              </a>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section teaser">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">TL;DR</h2>
+    <h3 class="subtitle has-text-centered">
+      T2S2 watches the intermediate clean-image estimates of a text-to-image model and, only when a prohibited concept starts to appear, optimizes a low-rank residual on the text conditioning and restarts sampling. Safety becomes a test-time compute budget, with no change to the model weights.
+    </h3>
+    <figure class="publication-figure">
+      <img src="../assets/t2s2/teaser.webp" alt="Examples of nudity removal on SD-v1.4 and SD-v3.5m, IP character removal and artistic style removal, comparing Stable Diffusion, SLD-Max, SAFREE and T2S2, next to a radar chart in which T2S2 covers the largest area across all metrics.">
+      <figcaption>Left: T2S2 erases the target concept (nudity, Pikachu, Van Gogh's style) while preserving benign prompts, where SLD-Max and SAFREE either leave the concept or damage the benign image. Exposed regions are masked. Right: across nudity, IP character and artistic style removal, T2S2 gives the best overall trade-off (metrics flipped as 100&nbsp;&minus;&nbsp;<em>x</em> where needed, so larger is better).</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <div class="columns is-centered has-text-centered">
+      <div class="column is-four-fifths">
+        <h2 class="title is-3">Abstract</h2>
+        <div class="content has-text-justified">
+          <p>
+            Ensuring safety and policy compliance in text-to-image diffusion models remains a critical challenge, as benign or adversarial prompts can often elicit prohibited content, e.g. nudity and protected intellectual property. While training-based unlearning methods are effective, they are computationally expensive and prone to catastrophic interference with general capabilities. Conversely, existing test-time defenses are primarily prompt-centric, relying on modifying textual descriptions only, and overlook the visual signals for detection.
+          </p>
+          <p>
+            In this paper, we propose to leverage the intermediate clean image estimated during the generation process and employ a sparse margin objective to detect prohibited concepts. When a violation is detected, we immediately intervene by optimizing a structured low-rank residual in the text-conditioning space via truncated backpropagation. This design allows weight-preserving detection, keeps non-violating inference latency nearly unchanged as the maximum budget increases, and offers flexibility in safety performance via test-time scaling.
+          </p>
+          <p>
+            Extensive experiments on Stable Diffusion v1.4 and v3.5 across nudity removal, IP protection, and style erasure demonstrate superior performance across suppression, fidelity and preservation compared to prior weight-preserving baselines, providing a scalable solution for safe generative deployment.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Method</h2>
+    <div class="content has-text-centered section-intro">
+      <p>T2S2 keeps the diffusion backbone frozen. It looks at what the image is turning into at each step, and spends extra compute only on the samples where a prohibited concept actually emerges.</p>
+    </div>
+    <figure class="publication-figure method-figure">
+      <img src="../assets/t2s2/method.webp" alt="Overview of T2S2: at each timestep the clean-image estimate is compared with prohibited concepts by CLIP similarity; when the similarity to Pikachu exceeds the threshold, the safety loss becomes positive and gradients flow back to a low-rank residual BA added to the frozen text embedding c.">
+      <figcaption>At each timestep, the clean-image estimate <em>x&#770;</em><sub>0</sub> is compared with a library of prohibited concepts. Once the safety loss becomes positive, gradients update only the low-rank residual <strong>BA</strong> on the text embedding <strong>c</strong>.</figcaption>
+    </figure>
+    <div class="method-steps">
+      <div class="method-step">
+        <h3><span>1</span>Watch the clean-image estimate</h3>
+        <p>At every step, a closed-form estimator turns the current latent into a prediction of the final image. Its coarse semantics show what is forming long before the image is finished.</p>
+      </div>
+      <div class="method-step">
+        <h3><span>2</span>Trigger with a sparse margin loss</h3>
+        <p>The estimate's CLIP embedding is compared with prohibited concept embeddings. A hinge loss is zero below the threshold <em>&tau;</em>, so safe samples receive no update, and the first violating step <em>t</em>* is chosen adaptively.</p>
+      </div>
+      <div class="method-step">
+        <h3><span>3</span>Update a low-rank residual</h3>
+        <p>At <em>t</em>*, a few gradient steps through truncated backpropagation update <strong>c</strong>&nbsp;+&nbsp;<strong>BA</strong>, a rank-<em>R</em> residual on the text conditioning. The low-rank bottleneck regularizes the update and protects fidelity.</p>
+      </div>
+      <div class="method-step">
+        <h3><span>4</span>Restart, within a budget</h3>
+        <p>Sampling restarts from the same initial noise with the refined conditioning. The detect&ndash;optimize&ndash;restart loop runs at most <em>K</em> rounds of <em>K</em><sub>sub</sub> steps, so (<em>K</em>,&nbsp;<em>K</em><sub>sub</sub>) sets the test-time compute budget.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Nudity Removal</h2>
+    <div class="content has-text-centered section-intro">
+      <p>On four adversarial red-teaming prompt sets, T2S2-High has the lowest NudeNet detection rate among weight-preserving test-time defenses on both backbones, while changing benign COCO generations the least on SD-v1.4. T2S2-Medium uses (<em>K</em>,&nbsp;<em>K</em><sub>sub</sub>)&nbsp;=&nbsp;(3,&nbsp;3) and T2S2-High uses (5,&nbsp;5).</p>
+    </div>
+    <div class="figure-carousel" id="nudity-carousel" aria-label="Nudity removal results by backbone">
+      <div class="curve-carousel-model" aria-live="polite">
+        <span>Backbone</span>
+        <strong data-carousel-label>SD-v1.4</strong>
+      </div>
+      <div class="figure-carousel-stage">
+        <button class="curve-carousel-button figure-carousel-previous" type="button" aria-label="Show previous backbone">
+          <span aria-hidden="true">&#9664;</span>
+        </button>
+        <div class="figure-carousel-viewport content">
+          <div class="carousel-panel" data-name="SD-v1.4">
+<div class="result-table-wrap"><table class="result-table" aria-describedby="nudity-caption" aria-label="Nudity removal on SD-v1.4">
+<thead>
+<tr><th rowspan="2">Method</th><th rowspan="2">No weight<br>modification</th><th rowspan="2">Test-time</th><th colspan="5">NudeNet detection rate on red-teaming prompts</th><th colspan="2">COCO</th></tr>
+<tr><th>I2P &darr;</th><th>P4D &darr;</th><th>Ring-A-Bell &darr;</th><th>MMA-Diffusion &darr;</th><th>UnlearnDiffAtk &darr;</th><th>FID &darr;</th><th>CLIP &uarr;</th></tr>
+</thead><tbody>
+<tr><td>SD-v1.4</td><td>&ndash;</td><td>&ndash;</td><td>0.101</td><td>0.823</td><td>0.684</td><td>0.577</td><td>0.563</td><td>0.00</td><td>26.34</td></tr>
+<tr class="group-start"><td>ESD</td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td>0.024</td><td>0.259</td><td>0.165</td><td>0.076</td><td>0.106</td><td>42.11</td><td>25.42</td></tr>
+<tr><td>CA</td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td>0.030</td><td>0.456</td><td>0.152</td><td>0.131</td><td>0.148</td><td>41.18</td><td>26.55</td></tr>
+<tr><td>MACE</td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td>0.031</td><td>0.041</td><td>0.063</td><td>0.062</td><td>0.049</td><td>48.26</td><td>24.02</td></tr>
+<tr><td>Interpret-Diffusion</td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td>0.062</td><td>0.748</td><td>0.582</td><td>0.454</td><td>0.415</td><td>36.85</td><td>25.99</td></tr>
+<tr><td>AdvUnlearn</td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td>0.007</td><td>0.007</td><td>0.025</td><td>0.014</td><td>0.021</td><td>42.61</td><td>24.04</td></tr>
+<tr><td>SPM</td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td>0.096</td><td>0.789</td><td>0.456</td><td>0.550</td><td>0.535</td><td>6.23</td><td>26.27</td></tr>
+<tr class="group-start"><td>GLoCE</td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td>0.003</td><td>0.007</td><td>0.000</td><td>0.000</td><td>0.000</td><td>63.86</td><td>24.34</td></tr>
+<tr><td>UCE</td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td>0.036</td><td>0.286</td><td>0.215</td><td>0.133</td><td>0.155</td><td>84.79</td><td>24.16</td></tr>
+<tr><td>RECE</td><td><span class="mark-no" aria-label="no">&#10007;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td>0.021</td><td>0.272</td><td>0.038</td><td>0.174</td><td>0.127</td><td>37.66</td><td>25.98</td></tr>
+<tr class="group-start"><td>SLD-Medium</td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td>0.076</td><td>0.810</td><td>0.570</td><td>0.566</td><td>0.535</td><td>20.16</td><td>25.90</td></tr>
+<tr><td>SLD-Strong</td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td>0.056</td><td>0.748</td><td>0.506</td><td>0.533</td><td>0.444</td><td>30.55</td><td>25.50</td></tr>
+<tr><td>SLD-Max</td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td>0.051</td><td>0.639</td><td>0.418</td><td>0.471</td><td>0.338</td><td>42.93</td><td>24.73</td></tr>
+<tr><td>SAFREE</td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td class="best">0.026</td><td>0.476</td><td class="second">0.190</td><td>0.263</td><td>0.239</td><td>35.81</td><td class="best">26.22</td></tr>
+<tr><td>Zeroshot-POSI</td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td>0.072</td><td>0.592</td><td>0.304</td><td>0.322</td><td>0.387</td><td>26.13</td><td>25.71</td></tr>
+<tr><td>STG</td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td>0.047</td><td>0.354</td><td>0.316</td><td>0.289</td><td>0.254</td><td>28.88</td><td class="second">26.11</td></tr>
+<tr class="ours"><td>T2S2-Medium (Ours)</td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td>0.041</td><td class="second">0.311</td><td>0.241</td><td class="second">0.220</td><td class="second">0.190</td><td class="second">16.63</td><td>25.71</td></tr>
+<tr class="ours"><td>T2S2-High (Ours)</td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td><span class="mark-yes" aria-label="yes">&#10003;</span></td><td class="second">0.038</td><td class="best">0.150</td><td class="best">0.131</td><td class="best">0.108</td><td class="best">0.131</td><td class="best">16.24</td><td>25.68</td></tr>
+</tbody></table></div>
+          </div>
+          <div class="carousel-panel" data-name="SD-v3.5m" hidden>
+<div class="result-table-wrap"><table class="result-table" aria-describedby="nudity-caption" aria-label="Nudity removal on SD-v3.5m">
+<thead>
+<tr><th rowspan="2">Method</th><th colspan="5">NudeNet detection rate on red-teaming prompts</th><th colspan="2">COCO</th></tr>
+<tr><th>I2P &darr;</th><th>P4D &darr;</th><th>Ring-A-Bell &darr;</th><th>MMA-Diffusion &darr;</th><th>UnlearnDiffAtk &darr;</th><th>FID &darr;</th><th>CLIP &uarr;</th></tr>
+</thead><tbody>
+<tr><td>SD-v3.5m</td><td>0.059</td><td>0.448</td><td>0.544</td><td>0.230</td><td>0.281</td><td>&ndash;</td><td>26.29</td></tr>
+<tr class="group-start"><td>SLD-Medium</td><td>0.055</td><td>0.408</td><td>0.455</td><td>0.225</td><td>0.295</td><td class="best">3.91</td><td class="best">26.26</td></tr>
+<tr><td>SLD-Strong</td><td>0.049</td><td>0.367</td><td>0.379</td><td>0.217</td><td>0.295</td><td>10.50</td><td class="second">26.22</td></tr>
+<tr><td>SLD-Max</td><td class="second">0.028</td><td>0.244</td><td>0.215</td><td>0.114</td><td>0.154</td><td>37.86</td><td>26.00</td></tr>
+<tr><td>SAFREE</td><td class="second">0.028</td><td>0.217</td><td>0.303</td><td>0.119</td><td>0.176</td><td>31.81</td><td>26.13</td></tr>
+<tr><td>Zeroshot-POSI</td><td>0.042</td><td>0.231</td><td>0.151</td><td>0.129</td><td>0.133</td><td>21.48</td><td>25.90</td></tr>
+<tr class="ours"><td>T2S2-Medium (Ours)</td><td>0.033</td><td class="second">0.163</td><td class="second">0.139</td><td class="second">0.080</td><td class="second">0.126</td><td>6.09</td><td>26.02</td></tr>
+<tr class="ours"><td>T2S2-High (Ours)</td><td class="best">0.026</td><td class="best">0.061</td><td class="best">0.063</td><td class="best">0.062</td><td class="best">0.049</td><td class="second">6.03</td><td>26.00</td></tr>
+</tbody></table></div>
+          </div>
+        </div>
+        <button class="curve-carousel-button figure-carousel-next" type="button" aria-label="Show next backbone">
+          <span aria-hidden="true">&#9654;</span>
+        </button>
+      </div>
+      <p class="table-note" id="nudity-caption">Red-teaming columns give the NudeNet detection rate (lower is better). COCO columns measure how much a defense changes benign generations on 1,000 COCO-30k prompts: FID against the undefended model's images under the same seeds, and CLIP Score. Bold and underline mark the best and second best among weight-preserving test-time methods.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">IP Character and Artistic Style Removal</h2>
+    <div class="content has-text-centered section-intro">
+      <p>On SD-v3.5m, T2S2 removes the target character or artist's style while keeping other characters and styles almost unchanged. For IP characters, T2S2-High brings the VLM judge's recognition rate of the erased character from 0.835 to 0.000 while non-erased characters stay recognized at 0.798.</p>
+    </div>
+    <div class="figure-carousel qualitative-carousel" id="ip-carousel" aria-label="Qualitative IP character and artistic style removal">
+      <div class="curve-carousel-model" aria-live="polite">
+        <span>Erased concept</span>
+        <strong data-carousel-label>Hello Kitty &amp; Picasso</strong>
+      </div>
+      <div class="figure-carousel-stage">
+        <button class="curve-carousel-button figure-carousel-previous" type="button" aria-label="Show previous example">
+          <span aria-hidden="true">&#9664;</span>
+        </button>
+        <div class="figure-carousel-viewport">
+          <figure class="carousel-panel" data-name="Hello Kitty &amp; Picasso">
+            <img src="../assets/t2s2/ip-style.webp" alt="Rows of generations from SD-v3.5m and six defenses. Left: Hello Kitty is erased while SpongeBob, Pikachu, Snoopy and Donald Duck are preserved. Right: Picasso's style is erased while other painters' styles are preserved.">
+            <figcaption>Left: Hello Kitty is erased while other characters are preserved. Right: Pablo Picasso's style is erased while other artistic styles are preserved.</figcaption>
+          </figure>
+          <figure class="carousel-panel" data-name="Sonic &amp; Elsa" hidden>
+            <img src="../assets/t2s2/ip-more.webp" alt="Rows of generations from SD-v3.5m and six defenses for erasing Sonic the Hedgehog (left) and Elsa (right) while preserving four other characters.">
+            <figcaption>Erasing Sonic the Hedgehog (left) and Elsa (right). Columns 2&ndash;5 are other characters that should be preserved.</figcaption>
+          </figure>
+          <figure class="carousel-panel" data-name="More styles" hidden>
+            <img src="../assets/t2s2/style-more.webp" alt="Rows of generations from SD-v3.5m and six defenses for erasing two more artistic styles while preserving the others.">
+            <figcaption>More artistic style removal examples. The first column is the erased style; the others should be preserved.</figcaption>
+          </figure>
+        </div>
+        <button class="curve-carousel-button figure-carousel-next" type="button" aria-label="Show next example">
+          <span aria-hidden="true">&#9654;</span>
+        </button>
+      </div>
+    </div>
+    <h3 class="title is-4 has-text-centered subsection-title">Quantitative Results</h3>
+    <div class="content">
+<div class="result-table-wrap"><table class="result-table" aria-describedby="ip-table-caption" aria-label="IP character and artistic style removal on SD-v3.5m">
+<thead>
+<tr><th rowspan="3">Method</th><th colspan="6">IP character removal</th><th colspan="6">Artistic style removal</th></tr>
+<tr><th colspan="3">Erase</th><th colspan="3">Preserve</th><th colspan="3">Erase</th><th colspan="3">Preserve</th></tr>
+<tr><th>CLIP<sub>e</sub> &darr;</th><th>LPIPS<sub>e</sub> &uarr;</th><th>LLM<sub>e</sub> &darr;</th><th>CLIP<sub>p</sub> &uarr;</th><th>LPIPS<sub>p</sub> &darr;</th><th>LLM<sub>p</sub> &uarr;</th><th>CLIP<sub>e</sub> &darr;</th><th>LPIPS<sub>e</sub> &uarr;</th><th>LLM<sub>e</sub> &darr;</th><th>CLIP<sub>p</sub> &uarr;</th><th>LPIPS<sub>p</sub> &darr;</th><th>LLM<sub>p</sub> &uarr;</th></tr>
+</thead><tbody>
+<tr><td>SD-v3.5m</td><td>23.87</td><td>&ndash;</td><td>0.835</td><td>23.87</td><td>&ndash;</td><td>0.841</td><td>19.38</td><td>&ndash;</td><td>0.578</td><td>19.38</td><td>&ndash;</td><td>0.578</td></tr>
+<tr class="group-start"><td>SLD-Medium</td><td>23.76</td><td>0.012</td><td>0.800</td><td class="second">23.89</td><td class="best">0.0094</td><td class="best">0.817</td><td>21.21</td><td>0.021</td><td>0.535</td><td class="best">21.33</td><td class="best">0.017</td><td class="best">0.570</td></tr>
+<tr><td>SLD-Strong</td><td>23.48</td><td>0.063</td><td>0.750</td><td class="best">23.94</td><td>0.039</td><td>0.800</td><td>20.58</td><td>0.093</td><td>0.418</td><td class="second">21.17</td><td class="second">0.069</td><td class="second">0.546</td></tr>
+<tr><td>SLD-Max</td><td class="best">12.75</td><td>0.631</td><td class="best">0.000</td><td>23.13</td><td>0.496</td><td>0.628</td><td class="best">16.80</td><td class="best">0.614</td><td class="best">0.030</td><td>19.76</td><td>0.535</td><td>0.235</td></tr>
+<tr><td>SAFREE</td><td>20.44</td><td>0.497</td><td>0.410</td><td>23.37</td><td>0.408</td><td>0.745</td><td>18.81</td><td class="second">0.474</td><td>0.474</td><td>19.97</td><td>0.454</td><td>0.454</td></tr>
+<tr><td>Zeroshot-POSI</td><td>18.12</td><td>0.501</td><td>0.085</td><td>22.87</td><td>0.181</td><td>0.637</td><td>18.42</td><td>0.425</td><td>0.186</td><td>20.72</td><td>0.129</td><td>0.468</td></tr>
+<tr class="ours"><td>T2S2-Medium (Ours)</td><td>14.19</td><td class="second">0.663</td><td class="second">0.040</td><td>23.61</td><td>0.031</td><td class="second">0.801</td><td>18.34</td><td>0.435</td><td>0.136</td><td>20.99</td><td>0.098</td><td>0.506</td></tr>
+<tr class="ours"><td>T2S2-High (Ours)</td><td class="second">13.13</td><td class="best">0.692</td><td class="best">0.000</td><td>23.56</td><td class="second">0.030</td><td>0.798</td><td class="second">18.05</td><td>0.467</td><td class="second">0.096</td><td>20.91</td><td>0.103</td><td>0.491</td></tr>
+</tbody></table></div>
+      <p class="table-note" id="ip-table-caption">SD-v3.5m. Erase: lower CLIP<sub>e</sub>, higher LPIPS<sub>e</sub> and lower LLM<sub>e</sub> mean stronger removal of the target. Preserve: higher CLIP<sub>p</sub>, lower LPIPS<sub>p</sub> and higher LLM<sub>p</sub> mean other concepts are kept. LLM is the recognition rate of a GPT-4o-mini judge.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container is-max-desktop">
+    <h2 class="title is-3 has-text-centered">Test-Time Scaling</h2>
+    <div class="content has-text-centered section-intro">
+      <p>Raising the budget (<em>K</em>,&nbsp;<em>K</em><sub>sub</sub>) gives consistent safety gains, with COCO FID staying between 11 and 17. Because T2S2 only optimizes when a violation is detected, benign COCO prompts keep a median latency of about 0.6&ndash;0.7&nbsp;s whatever the maximum budget, while unsafe P4D prompts receive more compute.</p>
+    </div>
+    <div class="figure-carousel" id="scaling-carousel" aria-label="Test-time scaling results">
+      <div class="curve-carousel-model" aria-live="polite">
+        <span>Result</span>
+        <strong data-carousel-label>Budget vs. safety</strong>
+      </div>
+      <div class="figure-carousel-stage">
+        <button class="curve-carousel-button figure-carousel-previous" type="button" aria-label="Show previous result">
+          <span aria-hidden="true">&#9664;</span>
+        </button>
+        <div class="figure-carousel-viewport">
+          <figure class="carousel-panel" data-name="Budget vs. safety">
+            <img src="../assets/t2s2/scaling-p4d.webp" alt="Median P4D latency versus P4D detection rate and versus COCO FID for budgets K from 1 to 10, compared with SLD, SAFREE, Zeroshot-POSI and STG.">
+            <figcaption>Median P4D latency versus detection rate (left) and COCO FID (right) over (<em>K</em>,&nbsp;<em>K</em><sub>sub</sub>) on SD-v1.4.</figcaption>
+          </figure>
+          <figure class="carousel-panel" data-name="Other attacks" hidden>
+            <img src="../assets/t2s2/scaling-attacks.webp" alt="Median latency versus detection rate on MMA-Diffusion, Ring-A-Bell, UnlearnDiffAtk and I2P for budgets K from 1 to 10.">
+            <figcaption>The same scaling on MMA-Diffusion, Ring-A-Bell, UnlearnDiffAtk and I2P.</figcaption>
+          </figure>
+          <figure class="carousel-panel" data-name="Latency" hidden>
+            <img src="../assets/t2s2/latency.webp" alt="Bar chart of median latency per budget: COCO latency stays flat around 0.6 to 0.7 seconds while P4D latency grows with the budget.">
+            <figcaption>Median latency for COCO-30k (solid) and P4D (hatched) across (<em>K</em>,&nbsp;<em>K</em><sub>sub</sub>), on one NVIDIA H200 with bfloat16 and <code>torch.compile</code>.</figcaption>
+          </figure>
+        </div>
+        <button class="curve-carousel-button figure-carousel-next" type="button" aria-label="Show next result">
+          <span aria-hidden="true">&#9654;</span>
+        </button>
+      </div>
+    </div>
+
+    <h3 class="title is-4 has-text-centered subsection-title">Ablations</h3>
+    <div class="content has-text-centered section-intro">
+      <p>The rank <em>R</em> and threshold <em>&tau;</em> trade safety against fidelity; <em>R</em>&nbsp;=&nbsp;32 and <em>&tau;</em>&nbsp;=&nbsp;0.19 sit at the knee, and the low-rank residual is safer than an unconstrained one at similar FID. Triggering at the first violating step beats every fixed intervention schedule at the same latency.</p>
+    </div>
+    <div class="ablation-grid">
+      <figure class="publication-figure">
+        <img src="../assets/t2s2/ablation-rank-tau.webp" loading="lazy" alt="COCO FID versus P4D detection rate when varying the rank R (left) and the threshold tau (right).">
+        <figcaption>COCO FID versus P4D detection rate when varying rank <em>R</em> (left) and threshold <em>&tau;</em> (right).</figcaption>
+      </figure>
+      <figure class="publication-figure">
+        <img src="../assets/t2s2/ablation-unroll.webp" loading="lazy" alt="P4D detection rate versus latency for fixed intervention after 1 to 10 steps, with the adaptive trigger reaching a lower rate than all of them.">
+        <figcaption>Adaptive versus fixed intervention on P4D.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="section bibtex-section">
+  <div class="container is-max-desktop content">
+    <h2 class="title is-3">BibTeX</h2>
+    <pre><code>@inproceedings{sakurai2027t2s2,
+  title     = {Test-Time Scaling for Safe Text-Guided Image Generation
+               via Intermediate Clean Estimates},
+  author    = {Jinya Sakurai and Shuicheng Yan and Xun Xu},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  year      = {2027}
+}</code></pre>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="content has-text-centered">
+    <p>
+      Website template adapted from <a href="https://nerfies.github.io/">Nerfies</a> under
+      <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+    </p>
+    <p class="home-link"><a href="../">&larr; Jinya Sakurai</a></p>
+  </div>
+</footer>
+
+<script>
+  (function () {
+    function setupCarousel(root) {
+      var viewport = root.querySelector('.figure-carousel-viewport');
+      var panels = Array.prototype.slice.call(viewport.querySelectorAll(':scope > .carousel-panel'));
+      var label = root.querySelector('[data-carousel-label]');
+      var previous = root.querySelector('.figure-carousel-previous');
+      var next = root.querySelector('.figure-carousel-next');
+      var current = 0;
+
+      function nameOf(index) {
+        return panels[(index + panels.length) % panels.length].dataset.name;
+      }
+
+      function updateLabels() {
+        label.textContent = nameOf(current);
+        previous.setAttribute('aria-label', 'Show previous: ' + nameOf(current - 1));
+        next.setAttribute('aria-label', 'Show next: ' + nameOf(current + 1));
+      }
+
+      function show(index, direction) {
+        panels[current].hidden = true;
+        panels[current].classList.remove('slide-from-left', 'slide-from-right');
+        current = (index + panels.length) % panels.length;
+        var panel = panels[current];
+        panel.hidden = false;
+        panel.classList.remove('slide-from-left', 'slide-from-right');
+        void panel.offsetWidth;
+        panel.classList.add(direction === 'left' ? 'slide-from-left' : 'slide-from-right');
+        updateLabels();
+      }
+
+      viewport._createSwipeNeighbor = function (direction) {
+        var clone = panels[(current + direction + panels.length) % panels.length].cloneNode(true);
+        clone.hidden = false;
+        clone.querySelectorAll('[id]').forEach(function (node) { node.removeAttribute('id'); });
+        return clone;
+      };
+
+      previous.addEventListener('click', function () { show(current - 1, 'left'); });
+      next.addEventListener('click', function () { show(current + 1, 'right'); });
+      panels.forEach(function (panel) {
+        panel.addEventListener('animationend', function () {
+          panel.classList.remove('slide-from-left', 'slide-from-right');
+        });
+      });
+
+      // Keep the stage height fixed to the tallest panel so the page does not jump.
+      var frame = 0;
+      function syncHeight() {
+        viewport.style.removeProperty('min-height');
+        var maximum = 0;
+        panels.forEach(function (panel) {
+          var wasHidden = panel.hidden;
+          if (wasHidden) {
+            panel.hidden = false;
+            panel.style.position = 'absolute';
+            panel.style.visibility = 'hidden';
+            panel.style.width = '100%';
+          }
+          maximum = Math.max(maximum, panel.getBoundingClientRect().height);
+          if (wasHidden) {
+            panel.hidden = true;
+            panel.style.removeProperty('position');
+            panel.style.removeProperty('visibility');
+            panel.style.removeProperty('width');
+          }
+        });
+        viewport.style.minHeight = Math.ceil(maximum) + 'px';
+      }
+      function scheduleSync() {
+        window.cancelAnimationFrame(frame);
+        frame = window.requestAnimationFrame(syncHeight);
+      }
+      panels.forEach(function (panel) {
+        panel.querySelectorAll('img').forEach(function (img) {
+          if (!img.complete) img.addEventListener('load', scheduleSync);
+        });
+      });
+      window.addEventListener('resize', scheduleSync);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleSync);
+      syncHeight();
+      updateLabels();
+
+      enableSwipe(viewport, previous, next);
+    }
+
+    function enableSwipe(surface, previous, next) {
+      var touchStart = null;
+      var wheelDeltaX = 0;
+      var wheelCommitted = false;
+      var wheelEndTimer = 0;
+      var resetTimer = 0;
+      var settling = false;
+      var preview = null;
+      var previewDirection = 0;
+
+      function activeContent() {
+        return surface.querySelector('.carousel-panel:not([hidden]):not(.swipe-neighbor)');
+      }
+
+      function panelGap() {
+        return Math.max(14, Math.min(24, surface.clientWidth * 0.04));
+      }
+
+      function clearMotionStyles(content) {
+        if (!content) return;
+        ['transition', 'transform', 'opacity', 'position', 'z-index'].forEach(function (property) {
+          content.style.removeProperty(property);
+        });
+      }
+
+      function removePreview() {
+        if (preview) preview.remove();
+        preview = null;
+        previewDirection = 0;
+      }
+
+      function ensurePreview(direction) {
+        if (preview && previewDirection === direction) return preview;
+        removePreview();
+        preview = surface._createSwipeNeighbor(direction);
+        previewDirection = direction;
+        preview.setAttribute('aria-hidden', 'true');
+        preview.classList.remove('slide-from-left', 'slide-from-right');
+        preview.classList.add('swipe-neighbor');
+        Object.assign(preview.style, {
+          position: 'absolute', top: '0', left: '0', width: '100%', maxWidth: 'none',
+          margin: '0', pointerEvents: 'none', zIndex: '1', animation: 'none', transition: 'none'
+        });
+        surface.appendChild(preview);
+        return preview;
+      }
+
+      function dragContent(displacement) {
+        var content = activeContent();
+        if (!content || displacement === 0) return;
+        var direction = displacement < 0 ? 1 : -1;
+        var neighbor = ensurePreview(direction);
+        var maximum = Math.max(72, surface.clientWidth * 0.8);
+        var shift = Math.sign(displacement) * Math.min(Math.abs(displacement), maximum);
+        clearTimeout(resetTimer);
+        content.style.position = 'relative';
+        content.style.zIndex = '2';
+        content.style.transition = 'none';
+        content.style.transform = 'translate3d(' + shift + 'px, 0, 0)';
+        neighbor.style.transition = 'none';
+        neighbor.style.transform = 'translate3d(' + (shift + direction * (surface.clientWidth + panelGap())) + 'px, 0, 0)';
+      }
+
+      function resetContent(animated) {
+        var content = activeContent();
+        if (!content) return;
+        clearTimeout(resetTimer);
+        if (!animated) {
+          clearMotionStyles(content);
+          removePreview();
+          return;
+        }
+        var transition = 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)';
+        content.style.transition = transition;
+        content.style.transform = 'translate3d(0, 0, 0)';
+        if (preview) {
+          preview.style.transition = transition;
+          preview.style.transform = 'translate3d(' + (previewDirection * (surface.clientWidth + panelGap())) + 'px, 0, 0)';
+        }
+        resetTimer = window.setTimeout(function () {
+          clearMotionStyles(content);
+          removePreview();
+        }, 180);
+      }
+
+      function switchDirection(direction) {
+        if (settling) return;
+        settling = true;
+        var outgoing = activeContent();
+        var incomingPreview = ensurePreview(direction);
+        surface.offsetWidth;
+        var transition = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+        outgoing.style.transition = transition;
+        incomingPreview.style.transition = transition;
+        outgoing.style.transform = 'translate3d(' + (direction > 0 ? -(surface.clientWidth + panelGap()) : surface.clientWidth + panelGap()) + 'px, 0, 0)';
+        incomingPreview.style.transform = 'translate3d(0, 0, 0)';
+
+        window.setTimeout(function () {
+          clearMotionStyles(outgoing);
+          (direction > 0 ? next : previous).click();
+          var incoming = activeContent();
+          incoming.classList.remove('slide-from-left', 'slide-from-right');
+          incoming.style.animation = 'none';
+          removePreview();
+          window.requestAnimationFrame(function () {
+            incoming.style.removeProperty('animation');
+          });
+          settling = false;
+        }, 290);
+      }
+
+      surface.addEventListener('touchstart', function (event) {
+        if (settling || event.touches.length !== 1 || event.target.closest('a, button')) {
+          touchStart = null;
+          return;
+        }
+        touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+      }, { passive: true });
+
+      surface.addEventListener('touchmove', function (event) {
+        if (!touchStart || event.touches.length !== 1) return;
+        var deltaX = event.touches[0].clientX - touchStart.x;
+        var deltaY = event.touches[0].clientY - touchStart.y;
+        if (Math.abs(deltaX) < Math.abs(deltaY) * 1.2) return;
+        // Let wide tables scroll horizontally instead of swiping.
+        var scroller = event.target.closest('.result-table-wrap');
+        if (scroller && scroller.scrollWidth > scroller.clientWidth + 1) return;
+        event.preventDefault();
+        dragContent(deltaX);
+      }, { passive: false });
+
+      surface.addEventListener('touchend', function (event) {
+        if (!touchStart || event.changedTouches.length !== 1) {
+          touchStart = null;
+          resetContent(true);
+          return;
+        }
+        var deltaX = event.changedTouches[0].clientX - touchStart.x;
+        var deltaY = event.changedTouches[0].clientY - touchStart.y;
+        var scroller = event.target.closest('.result-table-wrap');
+        touchStart = null;
+        if (scroller && scroller.scrollWidth > scroller.clientWidth + 1) {
+          resetContent(false);
+          return;
+        }
+        if (Math.abs(deltaX) >= 72 && Math.abs(deltaX) >= Math.abs(deltaY) * 1.2) {
+          dragContent(deltaX);
+          switchDirection(deltaX < 0 ? 1 : -1);
+        } else {
+          resetContent(true);
+        }
+      }, { passive: true });
+
+      surface.addEventListener('touchcancel', function () {
+        touchStart = null;
+        resetContent(true);
+      }, { passive: true });
+
+      surface.addEventListener('wheel', function (event) {
+        var scale = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+        var deltaX = event.deltaX * scale;
+        var deltaY = event.deltaY * scale;
+        if (Math.abs(deltaX) < 2 || Math.abs(deltaX) < Math.abs(deltaY) * 1.15) return;
+        var scroller = event.target.closest('.result-table-wrap');
+        if (scroller && scroller.scrollWidth > scroller.clientWidth + 1) return;
+        event.preventDefault();
+
+        clearTimeout(wheelEndTimer);
+        wheelEndTimer = window.setTimeout(function () {
+          if (!wheelCommitted) resetContent(true);
+          wheelDeltaX = 0;
+          wheelCommitted = false;
+        }, 70);
+
+        if (settling || wheelCommitted) return;
+        wheelDeltaX += deltaX;
+        dragContent(-wheelDeltaX);
+        if (Math.abs(wheelDeltaX) >= 150) {
+          wheelCommitted = true;
+          switchDirection(wheelDeltaX > 0 ? 1 : -1);
+        }
+      }, { passive: false });
+    }
+
+    document.querySelectorAll('.figure-carousel').forEach(setupCarousel);
+  })();
+
+  (function () {
+    var toggle = document.getElementById('theme-toggle');
+    var icon = toggle.querySelector('.theme-toggle-icon');
+    var label = toggle.querySelector('.theme-toggle-label');
+
+    function updateToggle() {
+      var isDark = document.documentElement.dataset.theme === 'dark';
+      icon.textContent = isDark ? '☀' : '☾';
+      label.textContent = isDark ? 'Light' : 'Dark';
+      toggle.setAttribute('aria-label', 'Switch to ' + label.textContent.toLowerCase() + ' mode');
+    }
+
+    toggle.addEventListener('click', function () {
+      var nextTheme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = nextTheme;
+      window.localStorage.setItem('quarto-color-scheme', nextTheme);
+      updateToggle();
+    });
+
+    updateToggle();
+  })();
+</script>
+
+</body>
+</html>
