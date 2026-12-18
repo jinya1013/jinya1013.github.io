@@ -43,6 +43,25 @@ body {
   padding-bottom: 2rem;
 }
 
+.venue-badge {
+  display: inline-block;
+  margin-bottom: 1rem;
+  padding: 0.3rem 0.95rem;
+  color: #7b145c;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: #fff6fb;
+  border: 1px solid #c52888;
+  border-radius: 999px;
+}
+
+html[data-theme="dark"] .venue-badge {
+  color: #f08bc9;
+  background: #271722;
+  border-color: #d33898;
+}
+
 .publication-title {
   max-width: 900px;
   margin-right: auto;

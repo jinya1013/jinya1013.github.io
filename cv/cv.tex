@@ -1,0 +1,98 @@
+% CV of Jinya Sakurai.
+% Rebuilt in LaTeX from the LibreOffice version (cv.pdf, Dec 2026) with the same layout.
+% Build: cd cv && latexmk -pdf -outdir=build cv.tex && cp build/cv.pdf ../cv.pdf (then quarto render)
+\documentclass{article}
+\usepackage[letterpaper,left=50.5bp,right=50.5bp,top=30bp,bottom=30bp]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext}
+\usepackage{xcolor}
+\usepackage[hidelinks,pdftitle={Curriculum Vitae – Jinya Sakurai},pdfauthor={Jinya Sakurai}]{hyperref}
+
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\newcommand{\body}{\fontsize{10.5}{12.1}\selectfont}
+
+% Section heading: bold capitals with a rule below.
+\newcommand{\cvsection}[1]{%
+  \par\vspace{5pt}%
+  {\fontsize{11}{12.2}\selectfont\bfseries\MakeUppercase{#1}\par}
+  \vspace{2.2pt}\hrule height 0.6pt\vspace{4.2pt}}
+
+% Entry header: bold name on the left, dates on the right.
+\newcommand{\cventry}[2]{\textbf{#1}\hfill #2\par}
+\newcommand{\entrygap}{\vspace{2pt}}
+
+% Publication: hanging indent for the second line.
+\newenvironment{pubs}{\par}{\par}
+\newcommand{\pub}[1]{{\hangindent=10.8pt\hangafter=1 #1\par}\vspace{2pt}}
+\newcommand{\me}{\textbf{Jinya Sakurai}}
+
+\begin{document}
+\body\raggedright\frenchspacing
+
+\begin{center}
+  {\fontsize{23}{26}\selectfont\bfseries Jinya Sakurai}\par\vspace{3pt}
+  PhD Student, College of Computing and Data Science, Nanyang Technological University\par
+  \href{mailto:jinya001@e.ntu.edu.sg}{jinya001@e.ntu.edu.sg} \,|\,
+  \href{https://jinya1013.github.io/}{jinya1013.github.io} \,|\,
+  \href{https://scholar.google.com/citations?user=8h7YTFMAAAAJ}{Google Scholar} \,|\,
+  \href{https://github.com/jinya1013}{GitHub}\par
+\end{center}
+\vspace{-6pt}
+
+\cvsection{Education}
+\cventry{Nanyang Technological University, Singapore}{Aug 2026 -- Present}
+College of Computing and Data Science\par
+PhD in Computer Science | Advisor: Prof.\ Jaehong Yoon\par\entrygap
+\cventry{The University of Tokyo, Japan}{Apr 2026 -- Present}
+Graduate School of Information Science and Technology, Department of Computer Science\par
+PhD program (currently on leave) | Advisor: Prof.\ Issei Sato\par\entrygap
+\cventry{The University of Tokyo, Japan}{Apr 2024 -- Mar 2026}
+Graduate School of Information Science and Technology, Department of Computer Science\par
+Master of Computer Science | GPA: 4.00/4.00\par\entrygap
+\cventry{The University of Tokyo, Japan}{Apr 2019 -- Sep 2023}
+School of Science, Department of Information Science\par
+Bachelor of Information Science | GPA: 3.81/4.00\par
+
+\cvsection{Research Interests}
+Generative modeling; discrete and continuous diffusion models; diffusion language models; computer vision; 3D generation; statistical machine learning.\par
+
+\cvsection{Conference and Journal Publications}
+\pub{\me, Patrick Pynadath, Satoshi Hayakawa, Jaehong Yoon, Xulei Yang, Nancy F. Chen, and Xun Xu.
+  \href{https://openreview.net/forum?id=FhkR2SEwBZ}{Simplex Relaxation for Discrete Diffusion}. \textit{ICLR 2027 (accepted).}}
+\pub{\me, Shuicheng Yan, and Xun Xu.
+  \href{https://openreview.net/forum?id=sLx3ZkH0fh}{Test-Time Scaling for Safe Text-Guided Image Generation via Intermediate Clean Estimates}. \textit{AAAI 2027 (accepted).}}
+\pub{Jason Toskov, Oriol Barbany, Rishubh Singh, \me, et al.
+  \href{https://omnidimm.epfl.ch/}{OmniDiMM: Bridging 1D, 2D, and 3D with Any-to-Any Multimodal Modeling}. \textit{NeurIPS 2026.}}
+\pub{\me, Yuki Koyama, and Issei Sato.
+  \href{https://openreview.net/forum?id=WHYE1WjMYf}{FairT2I: Latent Variable Guidance for Training-Free Bias Mitigation with LLM-Assisted Bias Detection}. \textit{TMLR, 2026.}}
+\pub{\me, Ryutaro Yamauchi, Ryo Furukawa, and Tatsushi Matsubayashi.
+  \href{https://arxiv.org/abs/2311.02601}{Surface Reconstruction from Raw Point Cloud via Energy-Based Models}. \textit{JSAI 2022.}}
+
+\cvsection{Preprints}
+\pub{\me, Xun Xu, and Jaehong Yoon.
+  \href{https://arxiv.org/abs/2610.31576}{What Makes a Good Unmasking Policy? A Controlled Study of Learned Unmasking in Diffusion Language Models}. \textit{arXiv:2610.31576, 2026.}}
+\pub{Guangzhao Yang, Muhammad Huzaifah, Yu Pan, \me, and Ningjie Bai.
+  \href{https://arxiv.org/abs/2609.19856}{Foreground Voice Activity Detection: Learning Speaker Selectivity from Supervision}. \textit{arXiv:2609.19856, 2026.}}
+
+\cvsection{Research Experience}
+\cventry{Institute for Advanced Intelligence and Computing (IAIC), A*STAR, Singapore}{Current}
+Part-time research attachment | Supervisor: Dr.\ Xun Xu\par\entrygap
+\cventry{Institute for Infocomm Research (I\textsuperscript{2}R), A*STAR, Singapore}{Nov 2025 -- May 2026}
+Visiting Student | Supervisor: Dr.\ Xun Xu\par
+Developed simplex relaxation for discrete diffusion and test-time scaling for safe image generation.\par\entrygap
+\cventry{EPFL, Switzerland}{Jul 2024 -- Nov 2025}
+Summer@EPFL | Supervisor: Prof.\ Amir Zamir\par
+Developed masked-token models and VQ-VAE-style tokenizers for 3D modalities; contributed to OmniDiMM.\par\entrygap
+\cventry{KAUST, Saudi Arabia}{Sep 2023 -- Mar 2024}
+Visiting Student Research Program | Supervisor: Prof.\ Bernard Ghanem\par
+Developed motion-vector-based token dropping for efficient VideoMAE training.\par\entrygap
+\cventry{Albert Inc., Japan}{Aug 2021 -- Jul 2022}
+Research Intern | Energy-based surface reconstruction from noisy point clouds.\par
+
+\cvsection{Academic Service}
+\textbf{Conference Reviewer:} ICLR 2027; \href{https://icml.cc/virtual/2026/workshop/54078}{ICML 2026 SCALE Workshop}\par
+\textbf{Journal Reviewer:} Neural Networks (Elsevier)\par
+
+\end{document}
